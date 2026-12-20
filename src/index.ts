@@ -59,6 +59,15 @@ export async function init(router: Router): Promise<void> {
                 return res.status(400).send('Bad Request');
             }
             const stream = await getVoiceStream(text, voice);
+            // pipe() does not pass errors on, so the request would never end if the connection to the service is lost
+            stream.on('error', (error) => {
+                console.error(chalk.red(MODULE_NAME), 'Speech generation failed', error);
+                if (res.headersSent) {
+                    res.destroy();
+                } else {
+                    res.status(500).type('text/plain').send('Internal Server Error');
+                }
+            });
             res.setHeader('Content-Type', 'audio/webm');
             return stream.pipe(res);
         } catch (error) {
